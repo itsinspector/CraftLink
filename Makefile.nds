@@ -1,0 +1,74 @@
+# Nintendo DSi. Needs devkitPro's nds-dev and libfat-nds, and python3 with Pillow.
+DEVKITPRO ?= /opt/devkitpro
+DEVKITARM ?= $(DEVKITPRO)/devkitARM
+PREFIX  = $(DEVKITARM)/bin/arm-none-eabi-
+CALICO  = $(DEVKITPRO)/calico
+LIBNDS  = $(DEVKITPRO)/libnds
+PYTHON ?= python3
+OUT    ?= build/nds
+NAME    = $(OUT)/craftlink
+
+include sources.mk
+
+# The rules of the game, as on every console...
+NOT_HERE  = $(PSP_ONLY_SRCS) src/main.cpp src/client/player/player.cpp src/client/texture_pack.cpp \
+            src/world/level/levelgen/tutorial_rules.cpp src/world/level/chunk/chunk_build.cpp src/world/level/chunk/chunk_draw.cpp \
+            src/util/prof.cpp $(filter src/util/sleep%,$(GAME_SRCS)) $(filter src/client/gui/%,$(GAME_SRCS)) \
+            $(filter src/client/renderer/%,$(GAME_SRCS)) $(filter src/client/skin/%,$(GAME_SRCS)) $(filter src/gpu/%,$(GAME_SRCS)) \
+            $(filter src/render/%,$(GAME_SRCS)) $(filter src/platform/%,$(GAME_SRCS))
+CORE_SRCS = $(filter %.cpp,$(filter-out $(NOT_HERE),$(GAME_SRCS)))
+# ...its models and block shapes...
+ENTITY    = $(filter-out %/item_renderer.cpp %/player_model.cpp %/tripod_camera_renderer.cpp,$(filter src/client/renderer/entity/%.cpp,$(GAME_SRCS)))
+MODEL_SRCS = $(ENTITY) $(filter src/client/renderer/tile/%.cpp,$(GAME_SRCS)) src/client/gui/strings.cpp
+# ...and what is the DSi's own.
+NDS_SRCS  = $(wildcard src/platform/nds/*.cpp) $(wildcard src/render/nds/*.cpp) $(wildcard src/net/*.cpp)
+
+SRCS = $(CORE_SRCS) $(MODEL_SRCS) $(NDS_SRCS)
+OBJS = $(SRCS:%.cpp=$(OUT)/%.o) $(OUT)/nds_assets.o $(OUT)/nds_float.o
+
+ARCH    = -march=armv5te -mtune=arm946e-s
+CXXFLAGS = -std=gnu++17 $(ARCH) -fsigned-char -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections \
+           -fsingle-precision-constant -MMD -MP -D__NDS__ -DARM9 -DPLATFORM_NDS -DNET_PLAY -Isrc -I$(OUT) -I$(LIBNDS)/include -I$(CALICO)/include $(EXTRA_CFLAGS)
+LDFLAGS  = -specs=$(CALICO)/share/ds9.specs $(ARCH) -mthumb -Wl,--gc-sections -Wl,-Map,$(NAME).map -L$(LIBNDS)/lib -L$(CALICO)/lib
+LIBS     = -lfilesystem -lfat -ldswifi9 -lnds9 -lcalico_ds9 -lm
+
+# ARM code is twice as fast as Thumb here and twice as big: only where the time goes.
+HOT = src/render/nds/% src/world/level/light% src/world/level/block_store.cpp src/world/level/levelgen/% src/world/phys/% src/world/level/liquid.cpp src/world/level/level.cpp src/world/level/raycast.cpp src/world/entity/mob.cpp src/world/entity/entity.cpp
+$(OUT)/%.o: MODE = $(if $(filter $(HOT),$*.cpp),-O2 -marm,-Os -mthumb) $(if $(findstring /n,$*),-Wall,-w)
+
+$(NAME).nds: $(NAME).elf $(OUT)/files/sounds.bin
+	$(DEVKITPRO)/tools/bin/ndstool -c $@ -9 $< -d $(OUT)/files -7 $(CALICO)/bin/ds7_maine.elf -b $(CALICO)/share/nds-icon.bmp "CraftLink;Nintendo DSi;Based on OldGenCraft"
+
+$(NAME).elf: $(OBJS)
+	$(PREFIX)g++ $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(PREFIX)size $@
+
+# The processor has no floating point: the routines that stand in for it go into its fastest memory.
+FLOAT = _arm_addsubsf3.o _arm_muldivsf3.o _arm_cmpsf2.o _arm_fixsfsi.o _arm_addsubdf3.o _arm_muldivdf3.o _arm_cmpdf2.o \
+        _arm_fixdfsi.o _arm_truncdfsf2.o _divsi3.o _udivsi3.o
+$(OUT)/nds_float.o:
+	@mkdir -p $(OUT)/float
+	cd $(OUT)/float && $(PREFIX)ar x "$$($(PREFIX)gcc $(ARCH) -print-libgcc-file-name)" $(FLOAT)
+	cd $(OUT)/float && $(PREFIX)ld -r -o ../nds_float.o $(FLOAT)
+	$(PREFIX)objcopy --rename-section .text=.itcm,contents,alloc,load,readonly,code $@
+
+$(OUT)/files/sounds.bin: tools/nds_sounds.py $(wildcard data/java/sounds.bin data/sound/sounds.bin data/sound/caves.bin)
+	$(PYTHON) tools/nds_sounds.py data $@
+
+$(OUT)/nds_assets.bin: tools/nds_textures.py $(wildcard data/images/*.png data/images/gui/*.png data/images/mob/*.png data/images/mob/*/*.png data/images/item/*.png data/images/item/chest/*.png data/java/*.png)
+	$(PYTHON) tools/nds_textures.py data $(OUT)
+$(OUT)/nds_assets.h: $(OUT)/nds_assets.bin ;
+$(OUT)/nds_assets.o: $(OUT)/nds_assets.bin
+	printf '.section .rodata\n.balign 32\n.global g_ndsAssets\ng_ndsAssets:\n.incbin "$<"\n' | $(PREFIX)gcc $(ARCH) -x assembler -c - -o $@
+$(NDS_SRCS:%.cpp=$(OUT)/%.o): $(OUT)/nds_assets.h
+
+$(OUT)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	@echo $<
+	@$(PREFIX)g++ $(CXXFLAGS) $(MODE) -c $< -o $@
+
+clean:
+	rm -rf $(OUT)
+
+.PHONY: clean
+-include $(OBJS:.o=.d)

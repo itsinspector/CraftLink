@@ -3,8 +3,26 @@
 An unofficial Minecraft port for the **Nintendo DSi** and the **Nintendo 3DS**, with worlds that two
 consoles can share over Wi-Fi.
 
+<p align="center">
+  <img src="docs/screenshots/crossplay.png" width="720" alt="The same world on a Nintendo DSi and on a Nintendo 3DS, each player seeing the other"><br>
+  <em>The same world on a Nintendo DSi (left) and on a Nintendo 3DS (right)</em>
+</p>
+
 > **Based on [OldGenCraft](https://github.com/Pencea-Flavius/OldGenCraft) by Pencea-Flavius**, used and
 > modified under the GNU GPL v3.0. CraftLink is a separate project: please do not report its bugs there.
+
+## Screenshots
+
+The Nintendo DSi version: the world is on the top screen, the buttons are on the touch screen.
+
+| | | | |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/dsi_forest.png" width="200" alt="A forest next to a lake"> | <img src="docs/screenshots/dsi_desert.png" width="200" alt="A desert pyramid"> | <img src="docs/screenshots/dsi_animals.png" width="200" alt="A sheep, a pig and cows"> | <img src="docs/screenshots/dsi_tnt.png" width="200" alt="A block of TNT among the animals"> |
+| Forests and lakes | Deserts and pyramids | Animals | TNT |
+| <img src="docs/screenshots/dsi_crafting.png" width="200" alt="The crafting screen"> | <img src="docs/screenshots/dsi_creative.png" width="200" alt="The creative inventory"> | <img src="docs/screenshots/dsi_furnace.png" width="200" alt="A lit furnace"> | <img src="docs/screenshots/dsi_worlds.png" width="200" alt="The list of worlds"> |
+| Crafting | Creative inventory | Furnaces | World list |
+
+All the screenshots were taken in emulators.
 
 ## What CraftLink adds
 
@@ -27,6 +45,10 @@ The other platforms of OldGenCraft are still in the source, but are not tested h
 Both consoles need the same version of CraftLink. Two players at most. For now a guest cannot use
 enchanting tables, anvils, brewing stands, beacons, villagers or signs, and nobody can go to another
 dimension while a friend is in the world.
+
+The DSi version has been tried on real hardware (a 3DS with TWiLight Menu++). Playing together between a DSi
+and a 3DS has only been tried in emulators so far: if you try it on real consoles, open an issue and tell me
+how it went.
 
 ## Install
 
